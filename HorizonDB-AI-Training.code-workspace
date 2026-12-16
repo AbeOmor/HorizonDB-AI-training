@@ -1,0 +1,21 @@
+{
+  "folders": [
+    {
+      "name": "HorizonDB AI Training",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "workbench.colorTheme": "Dark Modern",
+    "editor.fontSize": 22,
+    "editor.minimap.enabled": false,
+    "breadcrumbs.enabled": false,
+    "editor.wordWrap": "on",
+    "workbench.startupEditor": "none"
+  },
+  "extensions": {
+    "recommendations": [
+      "ms-ossdata.vscode-pgsql"
+    ]
+  }
+}

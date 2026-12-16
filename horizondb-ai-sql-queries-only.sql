@@ -204,22 +204,6 @@ FROM training_ai_lab.document_chunks
 ORDER BY doc_id, chunk_index
 LIMIT 10;
 
--- Require chunk_count > 0, empty_chunks = 0, and invalid_embeddings = 0.
-SELECT
-    count(*) AS chunk_count,
-    count(*) FILTER (WHERE chunk_text IS NULL OR btrim(chunk_text) = '') AS empty_chunks,
-    count(*) FILTER (WHERE embedding IS NULL OR vector_dims(embedding) <> 1536) AS invalid_embeddings
-FROM training_ai_lab.document_chunks;
-
--- Require invalid_chunk_ids = 0 and no duplicate (doc_id, chunk_index) rows.
-SELECT count(*) FILTER (WHERE doc_id IS NULL OR chunk_index IS NULL) AS invalid_chunk_ids
-FROM training_ai_lab.document_chunks;
-
-SELECT doc_id, chunk_index, count(*) AS duplicate_count
-FROM training_ai_lab.document_chunks
-GROUP BY doc_id, chunk_index
-HAVING count(*) > 1;
-
 ---====================================================
 -- ## Part 5: Add DiskANN and run vector search
 ---====================================================
@@ -249,8 +233,27 @@ FROM training_ai_lab.document_chunks
 ORDER BY bm25_score
 LIMIT 10;
 
+--====================================================
+-- ## Part 7: Hybrid ai.search demonstration
 ---====================================================
--- ## Part 7: Hybrid retrieval with reciprocal rank fusion
+
+SELECT chunks.doc_id, chunks.chunk_index, chunks.chunk_text,
+       result.match_type, result.score
+FROM ai.search(
+    query => 'How do I book a meeting room?',
+    source_table => 'training_ai_lab.document_chunks',
+    search_type => 'hybrid',
+    top_k => 10,
+    content_column => 'chunk_text',
+    embedding_column => 'embedding',
+    embedding_model => 'default-embedding',
+    rerank => false
+) AS result
+JOIN training_ai_lab.document_chunks AS chunks ON chunks.ctid = result.ctid
+ORDER BY result.score DESC;
+
+---====================================================
+-- ## Part 8 (Optional): Custom Hybrid retrieval with reciprocal rank fusion
 ---====================================================
 -- (doc_id, chunk_index) identifies chunks only in this single-run sink.
 WITH
@@ -295,28 +298,3 @@ LEFT JOIN vec AS v
 WHERE b.doc_id IS NOT NULL OR v.doc_id IS NOT NULL
 ORDER BY rrf_score DESC
 LIMIT 10;
-
----====================================================
--- ## Part 8: Optional ai.search demonstration
----====================================================
--- Verify the installed signature before uncommenting the example.
-SELECT p.oid::regprocedure AS function_signature,
-       pg_get_function_arguments(p.oid) AS arguments
-FROM pg_proc AS p
-JOIN pg_namespace AS n ON n.oid = p.pronamespace
-WHERE n.nspname = 'ai' AND p.proname = 'search';
-
--- SELECT chunks.doc_id, chunks.chunk_index, chunks.chunk_text,
---        result.match_type, result.score
--- FROM ai.search(
---     query => 'How do I book a meeting room?',
---     source_table => 'training_ai_lab.document_chunks',
---     search_type => 'hybrid',
---     top_k => 10,
---     content_column => 'chunk_text',
---     embedding_column => 'embedding',
---     embedding_model => 'default-embedding',
---     rerank => false
--- ) AS result
--- JOIN training_ai_lab.document_chunks AS chunks ON chunks.ctid = result.ctid
--- ORDER BY result.score DESC;
