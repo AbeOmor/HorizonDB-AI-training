@@ -254,7 +254,7 @@ LIMIT 10;
 -- ## Part 7: Hybrid ai.search demonstration
 ---====================================================
 -- Use the lab guide's signature check before running this example.
-SELECT chunks.doc_id, chunks.chunk_index, chunks.chunk_text,
+SELECT chunks.doc_id, chunks.product_name, chunks.list_price, chunks.chunk_index, chunks.chunk_text, 
        result.match_type, result.score
 FROM ai.search(
     query => 'LED light bulbs',
