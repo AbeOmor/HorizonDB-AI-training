@@ -1,4 +1,4 @@
--- Azure HorizonDB document retrieval training: synthetic workplace guides.
+-- Azure HorizonDB document retrieval training: Walmart product catalog.
 -- Execute section by section on the primary with autocommit enabled.
 -- Stop on errors; do not execute the entire script as one transaction.
 -- Setup is run-once. Wait for Part 3 completion before continuing.
@@ -88,66 +88,82 @@ CREATE SCHEMA training_ai_lab;
 SET search_path = training_ai_lab, public;
 
 ---====================================================
--- ## Part 2: Load complete source documents
+-- ## Part 2: Load Walmart product data
 ---====================================================
--- One row per document/team membership, not one row per precomputed chunk.
-CREATE TABLE training_documents (
-    id          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    title       text NOT NULL,
-    source_url  text NOT NULL,
-    team_id     text NOT NULL,
-    content     text NOT NULL CHECK (btrim(content) <> ''),
-    UNIQUE (source_url, team_id)
+CREATE TABLE training_ai_lab.training_catalog (
+    id           integer PRIMARY KEY,
+    product_name text NOT NULL CHECK (btrim(product_name) <> ''),
+    brand        text,
+    category     text,
+    package_size text,
+    list_price   numeric,
+    sale_price   numeric,
+    available    boolean,
+    product_url  text,
+    description  text NOT NULL CHECK (btrim(description) <> ''),
+    content      text GENERATED ALWAYS AS (
+        product_name
+        || COALESCE(E'\nBrand: ' || NULLIF(btrim(brand), ''), '')
+        || COALESCE(E'\nCategory: ' || NULLIF(btrim(category), ''), '')
+        || COALESCE(E'\nSize: ' || NULLIF(btrim(package_size), ''), '')
+        || E'\n' || description
+    ) STORED
 );
 
-INSERT INTO training_documents (title, source_url, team_id, content) VALUES
-    ('Book a meeting room',
-     'https://training.example/team-a/room-booking', 'team-a',
-     $document$In this fictional workplace, Team A books meeting rooms through the staff portal. Open the room booking page, choose a building, and select a preferred room and time window. Submit the booking request through the portal.
+-- Ten sample rows from data/walmart_products_sample.csv. See the lab guide to load the full file.
+INSERT INTO training_ai_lab.training_catalog
+    (id, product_name, brand, category, package_size, list_price, sale_price, available, product_url, description)
+VALUES
+    (13691, 'Replacement for PHILIPS 27229-4 LED REPLACEMENT replacement light bulb lamp', 'CHOSEN SUPPLIES', 'Household Essentials > Light Bulbs > All Light Bulbs', NULL,
+     45.95, 45.95, true, 'https://www.walmart.com/ip/Replacement-for-PHILIPS-27229-4-LED-REPLACEMENT-replacement-light-bulb-lamp/321351850',
+     'Watts: 18 Bulb Shape: T8 Color: 5000 Manufacturer: CHOSEN SUPPLIES |Replacement for PHILIPS 27229-4 LED REPLACEMENT replacement light bulb lamp'),
+    (8449, 'Replacement for ORBITEC T 12 PSB GREEN LED REPLACEMENT replacement light bulb lamp', 'CHOSEN SUPPLIES', 'Household Essentials > Light Bulbs > All Light Bulbs', NULL,
+     32.50, 32.50, true, 'https://www.walmart.com/ip/Replacement-for-ORBITEC-T-12-PSB-GREEN-LED-REPLACEMENT-replacement-light-bulb-lamp/420605722',
+     'Volts: 12 Bulb Shape: T2 Manufacturer: CHOSEN SUPPLIES |Replacement for ORBITEC T 12 PSB GREEN LED REPLACEMENT replacement light bulb lamp'),
+    (2, 'Fruit of the Loom T-Shirts HD Cotton Tank Top', 'Fruit of the Loom', 'Clothing > Men > Mens T-Shirts & Tank Tops > Mens Tank Tops', 'clothing size m',
+     5.94, 5.94, true, 'https://www.walmart.com/ip/Fruit-of-the-Loom-T-Shirts-HD-Cotton-Tank-Top/536273209',
+     '5.0 oz., 100% pre-shrunk cotton Athletic Heather is 90/10 cotton/polyester Black Heather, Neon Colors and Safety Green are 50/50 cotton/polyester High-density fabric for exceptional print clarity Double-needle neck, armholes, and bottom hem Quarter-turned Tearaway label | 5.0 oz., 100% pre-shrunk cotton Athletic Heather is 90/10 cotton/polyester Black Heather, Neon Colors and Safety Green are 50/50 cotton/polyester'),
+    (412, 'Fruit of the Loom T-Shirts HD Cotton Tank Top', 'Fruit of the Loom', 'Clothing > Men > Mens T-Shirts & Tank Tops > Mens Tank Tops', 'clothing size xl',
+     5.99, 5.99, true, 'https://www.walmart.com/ip/Fruit-of-the-Loom-T-Shirts-HD-Cotton-Tank-Top/536273209',
+     '5.0 oz., 100% pre-shrunk cotton Athletic Heather is 90/10 cotton/polyester Black Heather, Neon Colors and Safety Green are 50/50 cotton/polyester High-density fabric for exceptional print clarity Double-needle neck, armholes, and bottom hem Quarter-turned Tearaway label | 5.0 oz., 100% pre-shrunk cotton Athletic Heather is 90/10 cotton/polyester Black Heather, Neon Colors and Safety Green are 50/50 cotton/polyester'),
+    (15288, 'Plain Nylon Dog Collar XS Purple', 'Mirage Pet Products', 'Pets > Dogs > Dog Collars & Leashes', NULL,
+     11.98, 11.98, true, 'https://www.walmart.com/ip/Plain-Nylon-Dog-Collar-XS-Purple/184100667',
+     'Plain Nylon Dog Collar XS Purple|Made in the USA. High qualtiy webbing made to military standards with heavy duty hardware.'),
+    (25872, 'Mirage 625-RD BK10 Crystal and Red Spikes Dog Collar Black - Size 10', '625-RD BK10', 'Pets > Dogs > Dog Collars & Leashes', NULL,
+     15.74, 15.74, true, 'https://www.walmart.com/ip/Mirage-625-RD-BK10-Crystal-and-Red-Spikes-Dog-Collar-Black-Size-10/133274357',
+     'Mirage 625-RD BK10 Crystal and Red Spikes Dog Collar Black - Size 10|Crystal and Red Spikes Dog Collar Black - 10'),
+    (9361, 'Plain Leather Collars Yellow 14', 'n/a', 'Pets > Dogs > Dog Collars & Leashes', NULL,
+     15.74, 15.74, true, 'https://www.walmart.com/ip/Plain-Leather-Collars-Yellow-14/137588623',
+     'Mirage Pet Products Plain Leather Yellow Dog Collar, 14"|Plain Leather Collars Yellow 14'),
+    (11657, 'Shark Vs Narwhal Galaxy S8 Case', 'Custom Cases', 'Cell Phones > Cellphone Accessories > Cases & Protectors > Cell Phone Cases', NULL,
+     11.97, 11.97, true, 'https://www.walmart.com/ip/Shark-Vs-Narwhal-Galaxy-S8-Case/542566448',
+     'Shark Vs Narwhal designed phone case compatible with Samsung Galaxy S8.|Fits the Samsung Galaxy S8'),
+    (6477, 'Basketball Galaxy S7 Edge Case', 'Custom Cases', 'Cell Phones > Cellphone Accessories > Cases & Protectors > Cell Phone Cases', NULL,
+     11.97, 11.97, true, 'https://www.walmart.com/ip/Basketball-Galaxy-S7-Edge-Case/516067292',
+     'Basketball designed phone case compatible with Samsung Galaxy S7 Edge.|Fits the Samsung Galaxy S7 Edge'),
+    (1, 'Ebe Men Black Rectangle Half Rim Spring Hinge Eyewear Reading Glasses 2036', 'Eye Buy Express', 'Health > Home Health Care > Daily Living Aids', 'size 6.25',
+     30.99, 30.99, true, 'https://www.walmart.com/ip/Ebe-Men-Black-Rectangle-Half-Rim-Spring-Hinge-Eyewear-Reading-Glasses-2036/199534909',
+     'Count on EBE for all of your eye correction needs this light weight sleek looking pair of glasses are something to be won. We guarantee you will love the style of these frames with the sharply colored temples on the side of your face give a great fashion look and a great comfort your face we guarantee your satisfaction.| Always custom made to your individual order specifications in our FDA Listed Lab with the remarkable Optical grade Custom frames and Lenses available. Better style better grade and always less than retail. Rx lens included! Glasses come with a Hard protective case and micro fiber cleaning cloth. Very light and strong frame with Ebe signature comfort fit bridge for easy all day use without hot spots. We design and produce all of our frames and lenses in our FDA listed Labs. Lenses Include Anti-Glare and Anti-Reflective Coating. You will Love your New Glasses and we Guarantee it 100%. We do not sell Cheap "drug store" reading glasses. Lens Width=55, Lens Height=29, Bridge Width=18, Temple Length=140, Frame Width=138');
 
-Submitting a request does not confirm a reservation. The facilities team reviews the request and posts the confirmed room, date, and time in the portal. Check the confirmation before inviting visitors. If no confirmation appears, contact facilities through the portal message center.
-
-To change a request, open its details page and select the change option. Facilities reviews changes using the same confirmation process.$document$),
-    ('Book a meeting room',
-     'https://training.example/team-b/room-booking', 'team-b',
-     $document$In this fictional workplace, Team B books meeting rooms by contacting the facilities team. Unlike Team A, Team B cannot submit new room booking requests through the staff portal. Use the facilities contact in the team directory and provide a preferred building, room, and time window.
-
-Facilities reviews room availability and confirms the room, date, and time. A preferred window is not a confirmed reservation. Wait for confirmation before inviting visitors. If confirmation is missing, contact facilities again using the team directory.
-
-To change or cancel a reservation, contact the same facilities team. The team records the change and provides an updated confirmation.$document$),
-    ('Visitor parking and directions',
-     'https://training.example/parking', 'team-a',
-     $document$In this fictional workplace, visitor parking is in the north garage. Follow the visitor signs from the campus entrance to the garage entrance. The main building entrance is on the first floor.
-
-After parking, use the marked pedestrian route to the main entrance. The visitor information desk is inside the lobby and can provide directions to meeting rooms and administrative offices. Keep the parking ticket available for the return trip. These directions are the same for Team A and Team B.$document$),
-    ('Visitor parking and directions',
-     'https://training.example/parking', 'team-b',
-     $document$In this fictional workplace, visitor parking is in the north garage. Follow the visitor signs from the campus entrance to the garage entrance. The main building entrance is on the first floor.
-
-After parking, use the marked pedestrian route to the main entrance. The visitor information desk is inside the lobby and can provide directions to meeting rooms and administrative offices. Keep the parking ticket available for the return trip. These directions are the same for Team A and Team B.$document$),
-    ('Request an archived project document',
-     'https://training.example/archive', 'team-a',
-     $document$In this fictional workplace, the archive team accepts project document requests through the staff portal. Open the archive request page and choose the project and document type. Submit the request using the archive form rather than a room booking message.
-
-The archive team posts an acknowledgment in the portal and provides instructions for the next step. Check the request status page for updates. If the project or document is not listed, contact the archive team through the portal message center. These instructions are the same for Team A and Team B. This sample contains no real project files or personal information.$document$),
-    ('Request an archived project document',
-     'https://training.example/archive', 'team-b',
-     $document$In this fictional workplace, the archive team accepts project document requests through the staff portal. Open the archive request page and choose the project and document type. Submit the request using the archive form rather than a room booking message.
-
-The archive team posts an acknowledgment in the portal and provides instructions for the next step. Check the request status page for updates. If the project or document is not listed, contact the archive team through the portal message center. These instructions are the same for Team A and Team B. This sample contains no real project files or personal information.$document$);
-
+-- Require source_document_count = 10.
 SELECT count(*) AS source_document_count
-FROM training_ai_lab.training_documents;
+FROM training_ai_lab.training_catalog;
 
 ---====================================================
 -- ## Part 3: Chunk and embed documents in one durable pipeline
 ---====================================================
--- Run once into this empty sink. doc_id is batch-local, not training_documents.id.
--- Chunking does not preserve source columns, including team_id.
-CREATE TABLE document_chunks (
+-- Run once into this empty sink. doc_id is batch-local, not training_catalog.id.
+-- Tip: Use matching column names in the sink to carry source fields into each
+-- chunk row. The product and price fields below are copied from training_catalog.
+CREATE TABLE training_ai_lab.document_chunks (
     doc_id      INT,
     chunk_index INT,
     chunk_text  TEXT,
+    product_url  TEXT,
+    product_name TEXT,
+    description TEXT,
+    list_price TEXT,
+    sale_price TEXT,
     embedding   vector(1536)
 );
 
@@ -159,7 +175,7 @@ ORDER BY ordinal_position;
 SELECT ai.create_pipeline(
     name => 'training_document_retrieval',
     source => ai.table_source(
-        table_name => 'training_documents',
+        table_name => 'training_catalog',
         incremental_column => 'id',
         schema_name => 'training_ai_lab'
     ),
@@ -184,6 +200,7 @@ SELECT ai.create_pipeline(
 
 SELECT ai.explain('training_document_retrieval');
 SELECT ai.run('training_document_retrieval');
+-- SELECT ai.drop_pipeline('training_document_retrieval');
 
 -- STOP HERE: ai.run submits asynchronously; let it commit before polling.
 -- Require last_run_status = 'completed'. On failed/terminated, inspect error.
@@ -198,7 +215,7 @@ LIMIT 5;
 ---====================================================
 -- ## Part 4: Verify searchable chunks
 ---====================================================
--- Continue only after the run completes successfully.
+-- After the run completes, check chunk text, embeddings, and copied source values.
 SELECT *
 FROM training_ai_lab.document_chunks
 ORDER BY doc_id, chunk_index
@@ -213,7 +230,7 @@ CREATE INDEX document_chunks_embedding_diskann_idx
 SELECT *
 FROM training_ai_lab.document_chunks
 ORDER BY embedding <=> ai.embed(
-    text => 'How do I book a meeting room?',
+    text => 'LED light bulbs',
     model => 'default-embedding',
     dimensions => 1536
 )::vector(1536)
@@ -227,7 +244,7 @@ CREATE INDEX document_chunks_bm25_idx
     WITH (text_config = 'english');
 
 SELECT chunk_text, chunk_text <@> to_bm25query(
-        'How do I book a meeting room?', 'training_ai_lab.document_chunks_bm25_idx'
+        'LED light bulbs', 'training_ai_lab.document_chunks_bm25_idx'
     ) AS bm25_score
 FROM training_ai_lab.document_chunks
 ORDER BY bm25_score
@@ -236,11 +253,11 @@ LIMIT 10;
 --====================================================
 -- ## Part 7: Hybrid ai.search demonstration
 ---====================================================
-
+-- Use the lab guide's signature check before running this example.
 SELECT chunks.doc_id, chunks.chunk_index, chunks.chunk_text,
        result.match_type, result.score
 FROM ai.search(
-    query => 'How do I book a meeting room?',
+    query => 'LED light bulbs',
     source_table => 'training_ai_lab.document_chunks',
     search_type => 'hybrid',
     top_k => 10,
@@ -255,22 +272,22 @@ ORDER BY result.score DESC;
 ---====================================================
 -- ## Part 8 (Optional): Custom Hybrid retrieval with reciprocal rank fusion
 ---====================================================
--- (doc_id, chunk_index) identifies chunks only in this single-run sink.
+-- Use ctid only within this statement; batch-local chunk IDs can repeat.
 WITH
 params AS (
     SELECT
         to_bm25query(
-            'How do I book a meeting room?', 'training_ai_lab.document_chunks_bm25_idx'
+            'LED light bulbs', 'training_ai_lab.document_chunks_bm25_idx'
         ) AS q_bm25,
         ai.embed(
-            text => 'How do I book a meeting room?',
+            text => 'LED light bulbs',
             model => 'default-embedding',
             dimensions => 1536
         )::vector(1536) AS q_vec
 ),
 bm25 AS (
     SELECT
-        p.doc_id, p.chunk_index,
+        p.ctid,
         ROW_NUMBER() OVER (ORDER BY p.chunk_text <@> params.q_bm25) AS bm25_rank
     FROM training_ai_lab.document_chunks AS p
     CROSS JOIN params
@@ -279,7 +296,7 @@ bm25 AS (
 ),
 vec AS (
     SELECT
-        p.doc_id, p.chunk_index,
+        p.ctid,
         ROW_NUMBER() OVER (ORDER BY p.embedding <=> params.q_vec) AS vec_rank
     FROM training_ai_lab.document_chunks AS p
     CROSS JOIN params
@@ -292,9 +309,9 @@ SELECT
         + (1.0 / (60 + COALESCE(v.vec_rank, 1000))) AS rrf_score
 FROM training_ai_lab.document_chunks AS p
 LEFT JOIN bm25 AS b
-    ON b.doc_id = p.doc_id AND b.chunk_index = p.chunk_index
+    ON b.ctid = p.ctid
 LEFT JOIN vec AS v
-    ON v.doc_id = p.doc_id AND v.chunk_index = p.chunk_index
-WHERE b.doc_id IS NOT NULL OR v.doc_id IS NOT NULL
+    ON v.ctid = p.ctid
+WHERE b.ctid IS NOT NULL OR v.ctid IS NOT NULL
 ORDER BY rrf_score DESC
 LIMIT 10;
